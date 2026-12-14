@@ -17,3 +17,5 @@ python-multipart
 pypdf
 PyJWT
 passlib
+tavily-python
+pycountry
