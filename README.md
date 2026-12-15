@@ -1,443 +1,420 @@
-# NexusAI — Multi-Agent Travel Planner
+# NexusAI – Multi-Agent Travel Planner
 
-> **Intelligent travel planning, powered by AI.**
+<p align="center">
+  <strong>An AI-powered travel planning platform built with LangGraph, FastAPI, Angular, Groq, AviationStack, Tavily, and Supabase PostgreSQL.</strong>
+</p>
 
-NexusAI is an AI-powered travel-planning application. A user submits a natural-language trip request through an Angular web interface. The FastAPI backend runs a LangGraph workflow, gathers research outputs, and returns a consolidated travel plan.
+<p align="center">
+  <a href="https://nexus-ai-multi-agent-platform-plum.vercel.app/">Live Demo</a> ·
+  <a href="https://nexusai-multi-agent-platform-xp4z.onrender.com/docs">API Documentation</a> ·
+  <a href="https://nexusai-multi-agent-platform-xp4z.onrender.com/health">Backend Health</a> ·
+  <a href="https://github.com/mtoqeer-shahzad/NexusAI-Multi-Agent-Platform">GitHub Repository</a>
+</p>
 
-## 1. Project Overview
+---
 
-The application is designed to help users:
-- Describe a trip using natural language.
-- Research flight information.
-- Explore accommodation-related information.
-- Generate a day-by-day itinerary.
-- View a consolidated AI-generated travel response.
-- Copy the result or export it as a PDF.
-- Associate workflow state with a thread ID.
+## Overview
 
-**Important data limitation:** The current AviationStack integration provides flight-status/live-flight information, not bookable future fares. General web-search results are research leads, not verified hotel availability or confirmed reservations. The application must not present generated fares, connections, availability, discounts, or bookings as confirmed unless a suitable provider verifies them.
+**NexusAI** is a multi-agent AI travel planner. A user submits a natural-language travel request, and the backend coordinates a LangGraph workflow to gather travel information and prepare a structured trip plan.
 
-## 2. Technology Stack
+The application combines a modern Angular frontend with a FastAPI backend. LangGraph orchestrates the workflow, Groq provides LLM inference, AviationStack is used for flight-related data, Tavily is used for web search, and Supabase PostgreSQL provides persistent database/checkpoint storage.
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Frontend | Angular 22 | Web application UI |
-| Frontend language | TypeScript | UI logic and typed API models |
-| Styling | SCSS | Responsive design and theme |
-| Markdown | `ngx-markdown` | Render AI and research content |
-| HTTP | Angular `HttpClient` | Call backend endpoints |
-| PDF export | `html2pdf.js` | Browser-side report export |
-| Backend | FastAPI | REST API |
-| Backend language | Python 3.11 | API and workflow implementation |
-| Agent orchestration | LangGraph | Multi-agent workflow and shared state |
-| LLM framework | LangChain | LLM and tool integration |
-| LLM provider | Groq | Model inference |
-| Configured model | `llama-3.3-70b-versatile` | Agent and response generation |
-| Flight data | AviationStack | Live/status flight data |
-| Web research | Tavily Search | External web research |
-| Checkpointing | LangGraph `PostgresSaver` | Persist workflow checkpoints |
-| Database | PostgreSQL on Supabase | Checkpoint storage |
-| Python tooling | `uv` | Python environment and dependencies |
-| Frontend tooling | npm / Angular CLI | Packages and Angular development server |
+The application is deployed online and can be opened from desktop and mobile browsers.
 
-Exact installed versions should be checked in the project's dependency files.
+## Live Application
 
-## 3. High-Level Architecture
+| Component | URL |
+|---|---|
+| Frontend | https://nexus-ai-multi-agent-platform-plum.vercel.app/ |
+| Backend API | https://nexusai-multi-agent-platform-xp4z.onrender.com |
+| Swagger / OpenAPI docs | https://nexusai-multi-agent-platform-xp4z.onrender.com/docs |
+| Health endpoint | https://nexusai-multi-agent-platform-xp4z.onrender.com/health |
+| GitHub repository | https://github.com/mtoqeer-shahzad/NexusAI-Multi-Agent-Platform |
+
+> **Note:** The backend is hosted on a free Render instance. After inactivity, its first request may take longer because the service can spin down and start again.
+
+## Key Features
+
+- Natural-language travel requests.
+- Multi-agent workflow orchestration with LangGraph.
+- Flight-related data retrieval through AviationStack.
+- Hotel and destination web research through Tavily.
+- LLM-powered itinerary generation using Groq.
+- Persistent conversation/thread support through a `thread_id`.
+- Supabase PostgreSQL integration for LangGraph persistence/checkpointing.
+- FastAPI REST API with request validation and interactive Swagger documentation.
+- Angular frontend deployed on Vercel.
+- CORS configuration for local development and the deployed frontend.
+- Health endpoint to check backend and database connectivity.
+- Responsive web access from desktop and mobile browsers.
+
+## Technology Stack
+
+### Frontend
+- Angular
+- TypeScript
+- SCSS
+- RxJS
+- Angular HttpClient
+
+### Backend and AI
+- Python 3.11
+- FastAPI
+- Pydantic
+- LangChain
+- LangGraph
+- Groq
+- AviationStack API
+- Tavily Search API
+
+### Database and Persistence
+- Supabase PostgreSQL
+- `langgraph-checkpoint-postgres`
+- PostgreSQL connection pool
+
+### Development and Deployment
+- `uv` for Python dependency and environment management
+- Docker
+- Git and GitHub
+- Vercel (frontend)
+- Render (backend)
+
+## Multi-Agent Workflow
+
+The backend workflow is coordinated by LangGraph. The high-level flow is:
 
 ```mermaid
 flowchart TD
-    U[User] --> UI[Angular 22 Frontend]
-    UI -->|POST /api/travel| API[FastAPI Backend]
-    API --> RUN[run_travel_agent]
-    RUN --> GRAPH[LangGraph Workflow]
-    GRAPH --> FA[Flight Agent]
-    FA --> FT[AviationStack Tool]
-    FT --> HA[Hotel Research Agent]
-    HA --> WEB[Tavily Search]
-    WEB --> IA[Itinerary Agent]
-    IA --> LLM[Groq LLM]
-    LLM --> FINAL[Final Response Agent]
-    GRAPH <--> DB[(PostgreSQL / Supabase)]
-    FINAL --> RESP[API JSON Response]
-    RESP --> UI
-    UI --> VIEW[Travel Plan Dashboard]
-    VIEW --> PDF[PDF Export]
+    A[User submits travel request] --> B[Angular frontend]
+    B --> C[FastAPI POST /api/travel]
+    C --> D[Load or create conversation thread]
+    D --> E[LangGraph workflow]
+    E --> F[Flight Agent]
+    F --> G[Flight data via AviationStack]
+    G --> H[Hotel Research Agent]
+    H --> I[Hotel and destination research via Tavily]
+    I --> J[Itinerary Agent]
+    J --> K[Generate trip itinerary with Groq]
+    K --> L[Final Response Agent]
+    L --> M[Format final travel plan]
+    M --> N[Persist workflow state/checkpoint in PostgreSQL]
+    N --> O[FastAPI JSON response]
+    O --> P[Angular displays travel plan]
 ```
 
-## 4. End-to-End Workflow
+### Workflow stages
 
-### Step 1 — User submits a travel request
+1. **User request:** The user enters a trip request in the Angular application, for example, a multi-day trip from Lahore to Dubai.
+2. **API request:** Angular sends the request to the FastAPI `/api/travel` endpoint.
+3. **Thread handling:** The backend uses the supplied `thread_id` when continuing a conversation, or creates a new thread when one is not supplied.
+4. **Flight Agent:** The workflow retrieves flight-related information using AviationStack.
+5. **Hotel Research Agent:** The workflow researches hotel and destination information using Tavily.
+6. **Itinerary Agent:** Groq is used to generate an itinerary based on the available information.
+7. **Final Response Agent:** The workflow prepares the final response and supporting result fields.
+8. **Persistence:** LangGraph checkpoint/state persistence uses the configured PostgreSQL database.
+9. **Response:** FastAPI returns the travel plan and related result fields to the Angular frontend.
 
-The user enters a trip request in the Angular interface. A useful request may include:
-- Departure city or airport.
-- Destination.
-- Travel dates and duration.
-- Number of travellers.
-- Budget and currency.
-- Accommodation preferences.
-- Interests and sightseeing preferences.
+> This is a high-level representation of the workflow. Exact node names, transitions, tool behavior, and state fields are defined in the backend source code.
 
-### Step 2 — Angular sends the request
+## Architecture
 
-The Angular `Travel` service uses `HttpClient` to call:
+```mermaid
+flowchart LR
+    U[User / Mobile Browser] --> FE[Angular Frontend]
+    FE -->|HTTPS JSON request| API[FastAPI Backend]
+    API --> LG[LangGraph Orchestrator]
+    LG --> GR[Groq LLM]
+    LG --> AV[AviationStack]
+    LG --> TV[Tavily Search]
+    LG <--> DB[(Supabase PostgreSQL)]
+    API -->|JSON response| FE
+```
+
+## Example Request
+
+**User prompt:**
+
+```text
+Plan a 2-day trip to Dubai from Lahore.
+```
+
+**API endpoint:**
 
 ```http
-POST http://127.0.0.1:8000/api/travel
+POST https://nexusai-multi-agent-platform-xp4z.onrender.com/api/travel
 Content-Type: application/json
 ```
 
-Example request:
+**Request body:**
 
 ```json
 {
-  "message": "Plan a 7-day trip from Lahore to Japan for 2 adults, including flights, hotels, sightseeing and budget."
-}
-```
-
-An optional `thread_id` can be supplied to continue an existing workflow thread.
-
-### Step 3 — FastAPI receives the request
-
-The FastAPI endpoint:
-1. Validates the incoming request model.
-2. Reads the message and optional thread ID.
-3. Calls `run_travel_agent(...)`.
-4. Runs the synchronous workflow invocation using `asyncio.to_thread`.
-5. Returns the workflow output as JSON.
-
-### Step 4 — LangGraph starts the workflow
-
-The shared `TravelState` carries data between nodes.
-
-| State field | Purpose |
-|---|---|
-| `messages` | Workflow and LLM messages |
-| `user_query` | Original user request |
-| `flight_results` | Flight research output |
-| `hotel_results` | Accommodation research output |
-| `itinerary` | Itinerary output |
-| `llm_calls` | Tracked LLM-call count |
-
-The graph runs in this order:
-
-```text
-START
-  |
-  v
-Flight Agent
-  |
-  v
-Hotel Agent
-  |
-  v
-Itinerary Agent
-  |
-  v
-Final Response Agent
-  |
-  v
-END
-```
-
-### Step 5 — Flight Agent
-
-The Flight Agent receives the user's query and calls the flight-search tool.
-
-**Technologies:** Python, LangGraph, AviationStack API, and `requests`.
-
-Current responsibilities:
-- Extract route information where possible.
-- Request flight-status/live-flight data.
-- Format the returned records for the workflow.
-
-**Limitation:** AviationStack flight-status data is not a flight-ticket pricing or booking service. It does not establish future availability or ticket prices for a requested date. If origin or destination cannot be identified, the application should not silently return unrelated global flight records.
-
-### Step 6 — Hotel Research Agent
-
-The Hotel Research Agent gathers accommodation-related web research.
-
-**Technologies:** LangGraph, LangChain tools, Tavily Search, and Groq.
-
-Current responsibilities:
-- Use the trip request as search context.
-- Collect relevant web research.
-- Pass findings to later workflow nodes.
-
-**Limitation:** General web results may be travel articles or destination guides rather than hotels with verified room availability and prices. Treat them as research leads, not confirmed inventory.
-
-### Step 7 — Itinerary Agent
-
-The Itinerary Agent uses the request and available research to prepare a day-by-day plan.
-
-**Technologies:** LangGraph, LangChain, and Groq.
-
-Current responsibilities:
-- Interpret destination, duration, and preferences.
-- Organize activities into a day-by-day itinerary.
-- Use available flight and accommodation research as context.
-
-**Grounding requirement:** The agent must distinguish verified facts from suggestions. It must not invent flight connections, fares, hotel availability, discounts, or booking confirmations.
-
-### Step 8 — Final Response Agent
-
-The Final Response Agent consolidates:
-- Original user request.
-- Flight research.
-- Hotel research.
-- Itinerary output.
-
-It produces the final user-facing answer.
-
-### Step 9 — PostgreSQL checkpointing
-
-The project uses LangGraph `PostgresSaver` with PostgreSQL hosted by Supabase. The backend initializes the checkpointer and compiles the graph with it. The thread ID identifies the workflow checkpoint thread.
-
-This persists LangGraph checkpoint state. It is not a booking database and does not prove that reservations have been made.
-
-### Step 10 — FastAPI returns the response
-
-The API response includes:
-
-| Field | Meaning |
-|---|---|
-| `success` | Whether the API operation succeeded |
-| `thread_id` | Workflow thread identifier |
-| `answer` | Final AI-generated travel response |
-| `flight_results` | Flight research output |
-| `hotel_results` | Accommodation research output |
-| `itinerary` | Itinerary output |
-| `llm_calls` | Tracked LLM-call count |
-
-### Step 11 — Angular displays the plan
-
-The Angular component receives the response and updates its UI state. The dashboard displays:
-- Final travel recommendations.
-- Workflow status.
-- LLM-call count.
-- Thread ID.
-- Flight research.
-- Hotel research.
-- Detailed itinerary.
-
-`ngx-markdown` renders Markdown returned by the backend.
-
-The current loading indicator represents a pending API request. It is not a live progress percentage or proof of individual agent completion unless the backend exposes real progress events.
-
-### Step 12 — Copy and PDF export
-
-The user can copy the generated result or export the report using `html2pdf.js`.
-
-The PDF is generated in the browser from the report content. The browser-only PDF library is dynamically imported inside the download method to avoid evaluating it during Angular server-side rendering.
-
-## 5. Project Structure
-
-This is a logical overview based on the discussed implementation. It is not a verified listing of every file in the working directory.
-
-```text
-NexusAI-Multi-Agent-Platform/
-│
-├── app.py
-│   └── FastAPI app, request/response models, CORS, endpoints
-│
-├── backend.py
-│   └── LangGraph state, agent nodes, graph, checkpointer,
-│       and workflow invocation
-│
-├── tools/
-│   ├── flight_tool.py
-│   │   └── AviationStack integration and flight formatting
-│   └── ...
-│       └── Other research tools
-│
-├── .env
-│   └── API keys and database configuration
-│
-├── pyproject.toml
-│   └── Python project and dependencies
-│
-└── frontend/
-    └── frontend/
-        ├── public/
-        │   ├── logo.png
-        │   └── favicon.png
-        ├── src/
-        │   ├── index.html
-        │   └── app/
-        │       ├── app.ts
-        │       ├── app.html
-        │       ├── app.scss
-        │       ├── app.config.ts
-        │       ├── app.routes.ts
-        │       └── services/
-        │           └── travel.ts
-        ├── angular.json
-        └── package.json
-```
-
-## 6. API Overview
-
-### Travel planning
-
-```http
-POST /api/travel
-```
-
-Example request:
-
-```json
-{
-  "message": "Plan a 5-day trip to Dubai for two adults.",
+  "message": "Plan a 2-day trip to Dubai from Lahore.",
   "thread_id": null
 }
 ```
 
-Example response shape (illustrative, not live API output):
+**Response structure:**
 
 ```json
 {
   "success": true,
-  "thread_id": "example-thread-id",
-  "answer": "Your AI-generated travel plan...",
-  "flight_results": "Flight research output...",
-  "hotel_results": "Hotel research output...",
-  "itinerary": "Day-by-day itinerary...",
-  "llm_calls": 4
+  "thread_id": "generated-or-existing-thread-id",
+  "answer": "Your generated travel plan...",
+  "flight_results": "Flight-related search results...",
+  "hotel_results": "Hotel research results...",
+  "itinerary": "Suggested itinerary...",
+  "llm_calls": 0
 }
 ```
 
+The values above illustrate the response shape. Actual content, thread ID, and LLM call count depend on the request and workflow execution.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/` | Basic API information |
+| `GET` | `/health` | Backend and database health check |
+| `POST` | `/api/travel` | Generate a travel plan |
+| `GET` | `/docs` | Interactive Swagger API documentation |
+
 ### Health check
 
-```http
-GET /health
+Open:
+
+https://nexusai-multi-agent-platform-xp4z.onrender.com/health
+
+A healthy response currently has this structure:
+
+```json
+{
+  "status": "healthy",
+  "database": "connected",
+  "message": "NexusAI and Supabase are running successfully."
+}
 ```
 
-Use this endpoint to check whether the backend service responds.
+## Project Structure
 
-## 7. Environment Configuration
+The repository is organized around a Python backend and a nested Angular frontend. The main paths are:
 
-Keep credentials in a local `.env` file. Never commit secrets to GitHub.
+```text
+NexusAI-Multi-Agent-Platform/
+│
+├── app.py                         # FastAPI application and REST endpoints
+├── backend.py                     # LangGraph workflow and database integration
+├── flight_tool.py                 # Flight-data integration
+├── Dockerfile                     # Backend container configuration
+├── .dockerignore                  # Docker build exclusions
+├── pyproject.toml                 # Python project and dependencies
+├── uv.lock                        # Locked Python dependencies
+│
+├── frontend/
+│   └── frontend/
+│       ├── src/
+│       │   └── app/
+│       │       ├── services/
+│       │       │   └── travel.ts  # Frontend API service
+│       │       └── ...
+│       ├── angular.json
+│       ├── package.json
+│       └── ...
+│
+└── README.md
+```
 
-Example keys (verify exact variable names against the current backend code):
+> This is a concise overview, not a complete listing of every source file. Add any additional modules that exist in your current repository.
+
+## Run Locally
+
+### Prerequisites
+
+Install the following:
+
+- Python 3.11
+- `uv`
+- Node.js and npm
+- Angular CLI (optional if using `npx ng`)
+- Git
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/mtoqeer-shahzad/NexusAI-Multi-Agent-Platform.git
+cd NexusAI-Multi-Agent-Platform
+```
+
+### 2. Configure backend environment variables
+
+Create a `.env` file in the project root:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
-AVIATIONSTACK_API_KEY=your_aviationstack_api_key
+GROQ_MODEL=openai/gpt-oss-20b
 TAVILY_API_KEY=your_tavily_api_key
+AVIATION_API_KEY=your_aviationstack_api_key
 DATABASE_URL=your_supabase_postgresql_connection_string
 ```
 
-### Security checklist
+Use your own credentials from the relevant providers. **Never commit `.env` files, API keys, database passwords, or other secrets to GitHub.**
 
-- Add `.env` to `.gitignore`.
-- Store credentials in environment variables.
-- Rotate credentials that have been exposed.
-- Restrict database access and use secure connection settings.
-- Validate API requests.
-- Do not return secrets or sensitive provider errors to the frontend.
-- Configure CORS for the required frontend origins only.
+### 3. Install backend dependencies
 
-## 8. Run Locally
+```bash
+uv sync
+```
 
-### Backend
+### 4. Start the backend
 
-Open PowerShell in the project root:
+From the repository root:
 
-```powershell
-cd D:\NewProject\NexusAI-Multi-Agent-Platform
+```bash
 uv run uvicorn app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Backend address:
+Backend URLs:
 
-```text
-http://127.0.0.1:8000
-```
+- API root: http://127.0.0.1:8000/
+- Health: http://127.0.0.1:8000/health
+- Swagger docs: http://127.0.0.1:8000/docs
 
-### Frontend
+### 5. Configure and start the frontend
 
-Open a second PowerShell terminal:
+Open a second terminal:
 
-```powershell
-cd D:\NewProject\NexusAI-Multi-Agent-Platform\frontend\frontend
+```bash
+cd frontend/frontend
 npm install
-ng serve
 ```
 
-Frontend address:
+Start Angular:
 
-```text
-http://localhost:4200
+```bash
+npx ng serve
 ```
 
-Keep both development servers running while testing the application.
+Open:
 
-## 9. Current Status and Known Limitations
+http://localhost:4200/
 
-The discussed implementation has successfully connected the Angular frontend to FastAPI and executed the LangGraph workflow. The frontend has displayed the final answer and individual research sections.
+### 6. Frontend API URL
 
-Areas that need further production-grade work:
+The Angular travel service should point to the local backend during local development:
 
-1. **Flight search:** Add a suitable flight-offer/pricing API for future travel searches.
-2. **Route extraction:** Require valid origin and destination; do not return unrelated global flights if parsing fails.
-3. **Date handling:** Validate requested dates and confirm provider data covers them.
-4. **Hotel search:** Add a provider that returns structured listings, prices, and verified availability if required.
-5. **Itinerary grounding:** Prevent unsupported flight connections, prices, promotions, and booking claims.
-6. **Budget validation:** Calculate subtotals and totals consistently with explicit currencies and assumptions.
-7. **Error handling:** Handle provider failures, empty results, timeouts, and rate limits.
-8. **Progress updates:** Add a streaming/event endpoint for genuine per-agent progress.
-9. **Testing:** Add unit, integration, and end-to-end tests for tools, graph nodes, API contracts, and frontend behavior.
-10. **Deployment:** Configure hosting, HTTPS, secrets, logging, monitoring, and database connection management.
-
-## 10. Suggested Development Roadmap
-
-1. Improve origin, destination, and date extraction.
-2. Integrate a flight-offer API for future dates and fare comparisons.
-3. Add structured hotel search with verified availability and prices.
-4. Define typed Pydantic schemas for agent outputs.
-5. Add source references and validation to research results.
-6. Add budget calculations and consistency checks.
-7. Add LangSmith tracing and evaluation.
-8. Add real workflow progress streaming to Angular.
-9. Add automated backend and frontend tests.
-10. Deploy the frontend and backend with secure production configuration.
-
-## 11. Project Summary
-
-NexusAI demonstrates an end-to-end Agentic AI application architecture:
-
-- **Frontend:** Angular 22, TypeScript, SCSS.
-- **API:** FastAPI and Pydantic.
-- **Orchestration:** LangGraph.
-- **LLM integration:** LangChain and Groq.
-- **External research:** AviationStack and Tavily.
-- **Persistence:** PostgreSQL, Supabase, and LangGraph `PostgresSaver`.
-- **Frontend output:** Markdown rendering and browser-side PDF export.
-- **Development tooling:** Python 3.11, `uv`, npm, and Angular CLI.
-
-### Workflow at a glance
-
-```text
-User Request
-    ↓
-Angular Frontend
-    ↓
-FastAPI Endpoint
-    ↓
-LangGraph StateGraph
-    ↓
-Flight Agent
-    ↓
-Hotel Research Agent
-    ↓
-Itinerary Agent
-    ↓
-Final Response Agent
-    ↓
-Structured API Response
-    ↓
-Angular Travel Dashboard
-    ↓
-Copy / PDF Export
+```typescript
+private readonly apiUrl = 'http://127.0.0.1:8000/api/travel';
 ```
 
-**NexusAI — Plan. Explore. Travel Smarter.**
+For production, it should point to the deployed Render endpoint:
+
+```typescript
+private readonly apiUrl =
+  'https://nexusai-multi-agent-platform-xp4z.onrender.com/api/travel';
+```
+
+If you switch between local and production environments, use Angular environment configuration rather than repeatedly editing the service URL.
+
+## Environment Variables
+
+| Variable | Purpose |
+|---|---|
+| `GROQ_API_KEY` | Authenticates requests to Groq |
+| `GROQ_MODEL` | Selects the Groq model |
+| `TAVILY_API_KEY` | Authenticates Tavily search requests |
+| `AVIATION_API_KEY` | Authenticates AviationStack requests |
+| `DATABASE_URL` | Supabase PostgreSQL connection string |
+
+Set these variables in your local `.env` file and in the backend hosting provider's environment settings. Do not expose their values in source code, screenshots, logs, or commits.
+
+## Deployment
+
+### Frontend – Vercel
+
+The Angular frontend is deployed on Vercel.
+
+Production URL:
+
+https://nexus-ai-multi-agent-platform-plum.vercel.app/
+
+Current project configuration:
+
+- Root directory: `frontend/frontend`
+- Build command: `npm run build`
+- Output directory: `dist/frontend/browser`
+- Install command: `npm install`
+
+### Backend – Render
+
+The FastAPI backend is deployed on Render using Docker.
+
+Production base URL:
+
+https://nexusai-multi-agent-platform-xp4z.onrender.com
+
+The Docker container starts the FastAPI application using the Render-provided `PORT` environment variable. Backend secrets are configured through Render environment variables.
+
+### Database – Supabase
+
+Supabase PostgreSQL is used for persistent workflow/checkpoint storage. The backend initializes the database connection during application startup and closes the connection pool during shutdown.
+
+## Security Notes
+
+- Keep `.env` out of Git.
+- Never commit API keys or database credentials.
+- Configure CORS with only the frontend origins that should access the API.
+- Use HTTPS for deployed frontend and backend communication.
+- Rotate any credential that has accidentally been exposed.
+- Avoid returning internal exception details or secrets to public API responses.
+- Apply appropriate rate limits and authentication before exposing the service to broader public use.
+
+## Current Deployment Notes
+
+- Frontend is deployed on Vercel.
+- Backend is deployed on Render.
+- Supabase PostgreSQL connectivity has been verified through the backend health endpoint.
+- The deployed website can be opened from mobile browsers.
+- Render's free instance may spin down after inactivity, so the first request can have a cold-start delay.
+- Third-party API availability, quotas, and response quality can affect travel-plan generation.
+
+## Future Improvements
+
+Potential next steps for the project:
+
+- Add authentication and user profiles.
+- Add environment-based API configuration for local and production builds.
+- Add automated backend and frontend tests to CI.
+- Add structured logging, request IDs, and error monitoring.
+- Add retries, timeouts, and graceful handling for third-party API failures.
+- Add caching for repeated searches where appropriate.
+- Improve itinerary validation and source attribution.
+- Add live flight-status and booking-provider integrations where supported.
+- Add stronger mobile UI testing and accessibility checks.
+- Add rate limiting and API abuse protection.
+- Add deployment health checks and automated release workflows.
+
+## Contributing
+
+Contributions, suggestions, and issue reports are welcome.
+
+1. Fork the repository.
+2. Create a feature branch.
+3. Make and test your changes.
+4. Commit your changes with a clear message.
+5. Open a pull request describing the changes.
+
+## Author
+
+**Muhammad Toqeer**
+
+GitHub: https://github.com/mtoqeer-shahzad
+
+## License
+
+No license has been specified yet. If you intend this repository to be reused, modified, or distributed by others, add an appropriate `LICENSE` file and update this section.
+
+---
+
+<p align="center">
+  Built with Python, LangGraph, FastAPI, Angular, Groq, and Supabase.
+</p>
