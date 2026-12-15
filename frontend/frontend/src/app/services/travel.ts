@@ -24,8 +24,8 @@ export interface TravelResponse {
 export class Travel {
   private readonly http = inject(HttpClient);
 
-  private readonly apiUrl = 'http://127.0.0.1:8000/api/travel';
-
+ private readonly apiUrl =
+  'https://nexusai-multi-agent-platform-3.onrender.com/api/travel';
   generateTravelPlan(
     request: TravelRequest
   ): Observable<TravelResponse> {
