@@ -1,250 +1,288 @@
 
 import asyncio
 import logging
-import traceback
-from typing import Any
-
-import uvicorn
+from contextlib import asynccontextmanager
+from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from backend import run_travel_agent
+from backend import (
+    run_travel_agent,
+    initialize_database,
+    close_database_pool,
+    check_database_connection,
+)
 
 
-# --------------------------------------------------
-# Logging Configuration
-# --------------------------------------------------
+# =====================================================
+# LOGGING
+# =====================================================
 
 logging.basicConfig(
     level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s"
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("NexusAI")
 
 
-# --------------------------------------------------
-# FastAPI Application
-# --------------------------------------------------
+# =====================================================
+# APPLICATION LIFESPAN
+# =====================================================
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+
+    logger.info("Starting NexusAI application...")
+
+    try:
+        # Initialize Supabase PostgreSQL and LangGraph
+        await asyncio.to_thread(initialize_database)
+
+        logger.info("Supabase PostgreSQL connected successfully.")
+        logger.info("LangGraph workflow initialized successfully.")
+
+    except Exception:
+        logger.exception("Application startup failed.")
+        raise
+
+    yield
+
+    # Shutdown
+    logger.info("Shutting down NexusAI application...")
+
+    try:
+        await asyncio.to_thread(close_database_pool)
+        logger.info("Database connection pool closed.")
+
+    except Exception:
+        logger.exception("Database shutdown error.")
+
+
+# =====================================================
+# FASTAPI APPLICATION
+# =====================================================
 
 app = FastAPI(
     title="NexusAI - Multi-Agent Travel Planner",
     description=(
-        "Intelligent Agentic AI Travel Planning Platform "
-        "powered by LangGraph, Groq, FastAPI and PostgreSQL."
+        "An AI-powered multi-agent travel planning platform "
+        "built with FastAPI, LangGraph, Groq and Supabase."
     ),
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 
-# --------------------------------------------------
-# CORS Configuration (React + TypeScript Frontend)
-# --------------------------------------------------
+# =====================================================
+# CORS CONFIGURATION
+# =====================================================
+
+allowed_origins = [
+    "http://localhost:4200",
+    "http://127.0.0.1:4200",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:4200",
-        "http://127.0.0.1:4200",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-# --------------------------------------------------
-# Request Schema
-# --------------------------------------------------
+# =====================================================
+# REQUEST MODEL
+# =====================================================
 
 class TravelRequest(BaseModel):
-
     message: str = Field(
         ...,
         min_length=1,
-        max_length=5000,
-        description="User travel planning request"
+        max_length=10000,
+        description="User's travel planning request.",
     )
 
-    thread_id: str | None = Field(
+    thread_id: Optional[str] = Field(
         default=None,
-        description="Existing conversation thread ID"
+        description="Existing LangGraph conversation thread ID.",
     )
 
 
-# --------------------------------------------------
-# Response Schema
-# --------------------------------------------------
+# =====================================================
+# RESPONSE MODEL
+# =====================================================
 
 class TravelResponse(BaseModel):
-
     success: bool
 
     thread_id: str
 
     answer: str
 
-    flight_results: Any = None
+    flight_results: str
 
-    hotel_results: Any = None
+    hotel_results: str
 
-    itinerary: Any = None
+    itinerary: str
 
-    llm_calls: int = 0
+    llm_calls: int
 
 
-# --------------------------------------------------
-# Health Response
-# --------------------------------------------------
+# =====================================================
+# HEALTH RESPONSE MODEL
+# =====================================================
 
 class HealthResponse(BaseModel):
-
     status: str
-
-    message: str
 
     database: str
 
+    message: str
 
-# --------------------------------------------------
-# Root Endpoint
-# --------------------------------------------------
 
-@app.get(
-    "/",
-    tags=["System"]
-)
+# =====================================================
+# ROOT ENDPOINT
+# =====================================================
+
+@app.get("/")
 async def root():
 
     return {
         "success": True,
-        "app_name": "NexusAI",
-        "message": "Welcome to NexusAI Multi-Agent Travel Planner",
+        "name": "NexusAI",
+        "description": "Multi-Agent Travel Planner",
         "version": "1.0.0",
-        "documentation": "/docs",
+        "message": "NexusAI Multi-Agent Platform is running.",
+        "docs": "/docs",
         "health": "/health",
     }
 
 
-# --------------------------------------------------
-# Health Check
-# --------------------------------------------------
+# =====================================================
+# HEALTH CHECK ENDPOINT
+# =====================================================
 
 @app.get(
     "/health",
     response_model=HealthResponse,
-    tags=["System"]
 )
 async def health_check():
 
     try:
-        # The LangGraph PostgresSaver is initialized
-        # in backend.py. Check its connection here.
-        from backend import _conn
+        database_connected = await asyncio.to_thread(
+            check_database_connection
+        )
 
-        with _conn.cursor() as cursor:
-            cursor.execute("SELECT 1")
-            cursor.fetchone()
+        if database_connected:
 
-        return {
-            "status": "ok",
-            "message": "NexusAI API is running",
-            "database": "connected",
-        }
+            return HealthResponse(
+                status="healthy",
+                database="connected",
+                message="NexusAI and Supabase are running successfully.",
+            )
 
-    except Exception as e:
+        return HealthResponse(
+            status="unhealthy",
+            database="disconnected",
+            message="Database connection is unavailable.",
+        )
 
-        logger.exception("Health check failed: %s", e)
+    except Exception:
 
-        raise HTTPException(
-            status_code=503,
-            detail="Database connection is unavailable."
+        logger.exception("Health check failed.")
+
+        return HealthResponse(
+            status="unhealthy",
+            database="disconnected",
+            message="Database health check failed.",
         )
 
 
-# --------------------------------------------------
-# Travel Planning Endpoint
-# --------------------------------------------------
+# =====================================================
+# TRAVEL PLANNER ENDPOINT
+# =====================================================
 
 @app.post(
     "/api/travel",
     response_model=TravelResponse,
-    tags=["Travel"]
 )
-async def travel_planner(
-    request_data: TravelRequest
-):
+async def travel_planner(request: TravelRequest):
 
-    user_message = request_data.message.strip()
+    user_input = request.message.strip()
 
-    if not user_message:
-
+    if not user_input:
         raise HTTPException(
             status_code=400,
-            detail="Message cannot be empty."
+            detail="Travel request cannot be empty.",
         )
 
     try:
 
-        logger.info("Processing travel request")
+        logger.info("Processing travel request.")
 
-        # Existing LangGraph workflow is synchronous.
-        # Run it in a worker thread to avoid blocking
-        # FastAPI's asynchronous event loop.
+        # Run synchronous LangGraph workflow in a worker thread
         result = await asyncio.to_thread(
             run_travel_agent,
-            user_input=user_message,
-            thread_id=request_data.thread_id
+            user_input=user_input,
+            thread_id=request.thread_id,
         )
-
-        if not isinstance(result, dict):
-
-            raise ValueError(
-                "Invalid response from travel agent."
-            )
-
-        response_data = {
-            "success": True,
-            "thread_id": result["thread_id"],
-            "answer": result["answer"],
-            "flight_results": result.get("flight_results"),
-            "hotel_results": result.get("hotel_results"),
-            "itinerary": result.get("itinerary"),
-            "llm_calls": result.get("llm_calls", 0),
-        }
 
         logger.info(
-            "Travel request completed | Thread: %s",
-            response_data["thread_id"]
+            "Travel request completed. Thread ID: %s",
+            result["thread_id"],
         )
 
-        return response_data
+        return TravelResponse(
+            success=True,
+            thread_id=result["thread_id"],
+            answer=result["answer"],
+            flight_results=result.get("flight_results", ""),
+            hotel_results=result.get("hotel_results", ""),
+            itinerary=result.get("itinerary", ""),
+            llm_calls=result.get("llm_calls", 0),
+        )
 
-    except HTTPException:
-        raise
+    except ValueError as error:
 
-    except Exception as e:
+        logger.warning("Invalid travel request: %s", error)
 
-        logger.error("Travel Agent Error: %s", e)
-        traceback.print_exc()
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        )
+
+    except Exception:
+
+        logger.exception("Travel planning failed.")
 
         raise HTTPException(
             status_code=500,
-            detail="An error occurred while processing your travel request."
+            detail=(
+                "Travel planning failed. "
+                "Please try again or check the backend logs."
+            ),
         )
 
 
-# --------------------------------------------------
-# Application Entry Point
-# --------------------------------------------------
+# =====================================================
+# APPLICATION ENTRY POINT
+# =====================================================
 
 if __name__ == "__main__":
+
+    import uvicorn
 
     uvicorn.run(
         "app:app",
         host="127.0.0.1",
         port=8000,
-        reload=True
+        reload=True,
     )
