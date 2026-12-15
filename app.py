@@ -34,11 +34,9 @@ logger = logging.getLogger("NexusAI")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-
     logger.info("Starting NexusAI application...")
 
     try:
-        # Initialize Supabase PostgreSQL and LangGraph
         await asyncio.to_thread(initialize_database)
 
         logger.info("Supabase PostgreSQL connected successfully.")
@@ -50,7 +48,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Shutdown
     logger.info("Shutting down NexusAI application...")
 
     try:
@@ -85,7 +82,8 @@ allowed_origins = [
     "http://127.0.0.1:4200",
     "http://localhost:5173",
     "http://localhost:3000",
-    "https://nexus-ai-multi-agent-platform-ten.vercel.app"
+    "https://nexus-ai-multi-agent-platform-ten.vercel.app",
+    "https://nexus-ai-multi-agent-platform-plum.vercel.app",
 ]
 
 app.add_middleware(
@@ -121,17 +119,11 @@ class TravelRequest(BaseModel):
 
 class TravelResponse(BaseModel):
     success: bool
-
     thread_id: str
-
     answer: str
-
     flight_results: str
-
     hotel_results: str
-
     itinerary: str
-
     llm_calls: int
 
 
@@ -141,9 +133,7 @@ class TravelResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
-
     database: str
-
     message: str
 
 
@@ -153,7 +143,6 @@ class HealthResponse(BaseModel):
 
 @app.get("/")
 async def root():
-
     return {
         "success": True,
         "name": "NexusAI",
@@ -174,34 +163,40 @@ async def root():
     response_model=HealthResponse,
 )
 async def health_check():
-
     try:
         database_connected = await asyncio.to_thread(
             check_database_connection
         )
 
         if database_connected:
-
             return HealthResponse(
                 status="healthy",
                 database="connected",
                 message="NexusAI and Supabase are running successfully.",
             )
 
-        return HealthResponse(
-            status="unhealthy",
-            database="disconnected",
-            message="Database connection is unavailable.",
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "unhealthy",
+                "database": "disconnected",
+                "message": "Database connection is unavailable.",
+            },
         )
 
-    except Exception:
+    except HTTPException:
+        raise
 
+    except Exception:
         logger.exception("Health check failed.")
 
-        return HealthResponse(
-            status="unhealthy",
-            database="disconnected",
-            message="Database health check failed.",
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "status": "unhealthy",
+                "database": "disconnected",
+                "message": "Database health check failed.",
+            },
         )
 
 
@@ -224,10 +219,8 @@ async def travel_planner(request: TravelRequest):
         )
 
     try:
-
         logger.info("Processing travel request.")
 
-        # Run synchronous LangGraph workflow in a worker thread
         result = await asyncio.to_thread(
             run_travel_agent,
             user_input=user_input,
@@ -250,7 +243,6 @@ async def travel_planner(request: TravelRequest):
         )
 
     except ValueError as error:
-
         logger.warning("Invalid travel request: %s", error)
 
         raise HTTPException(
@@ -259,7 +251,6 @@ async def travel_planner(request: TravelRequest):
         )
 
     except Exception:
-
         logger.exception("Travel planning failed.")
 
         raise HTTPException(
@@ -276,7 +267,6 @@ async def travel_planner(request: TravelRequest):
 # =====================================================
 
 if __name__ == "__main__":
-
     import uvicorn
 
     uvicorn.run(
